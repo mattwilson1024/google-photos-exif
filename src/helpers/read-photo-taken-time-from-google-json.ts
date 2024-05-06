@@ -1,11 +1,11 @@
 import { GoogleMetadata } from '../models/google-metadata';
 import { promises as fspromises } from "fs"
-import { MediaFileInfo } from '../models/media-file-info'
+import { FileInfo } from '../models/file-info'
 
 const { readFile } = fspromises;
 
-export async function readPhotoTakenTimeFromGoogleJson(mediaFile: MediaFileInfo): Promise<string|null> {
-  if (!mediaFile.jsonFilePath || !mediaFile.jsonFileExists) {
+export async function readPhotoTakenTimeFromGoogleJson(mediaFile: FileInfo): Promise<string|null> {
+  if (!mediaFile.jsonFilePath || !mediaFile.jsonFileExists || !mediaFile.jsonFileHasSize) {
     return null;
   }
 
