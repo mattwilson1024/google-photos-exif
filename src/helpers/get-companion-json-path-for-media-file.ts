@@ -44,6 +44,12 @@ export function getCompanionJsonPathForMediaFile(mediaFilePath: string): string|
     // We need to remove that extra char at the end
     potentialJsonFileNames.push(`${mediaFileNameWithoutExtension.slice(0, -1)}.json`);
   }
+  
+  let fullFilename = `${mediaFileNameWithoutExtension}${mediaFileExtension}.supplemental-metadata`;
+  if (fullFilename.length > 45) {
+    let padded = fullFilename.substring(0, 46);
+    potentialJsonFileNames.push(padded + '.json');
+  }
 
   // Now look to see if we have a JSON file in the same directory as the image for any of the potential JSON file names
   // that we identified earlier
