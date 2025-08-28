@@ -1,4 +1,7 @@
-import { basename, extname } from 'path';
+import { basename, extname, resolve } from 'path';
+import { existsSync, mkdirSync } from 'fs';
+
+import { get as getDirectories } from '../services/directory'
 
 /**
  * Given the name of a file that we want to copy to the output directory, generate a unique output filename.
@@ -11,16 +14,33 @@ import { basename, extname } from 'path';
  *
  * For example if the array contains `picture.jpg` and `picture_1.jpg` then this will return `picture_2.jpg`
  */
-export function generateUniqueOutputFileName(filePath: string, allUsedFileNamesLowerCased: string[]): string {
-  const originalFileName = basename(filePath);
-  const originalFileExtension = extname(filePath);
-  const originalFileNameWithoutExtension = basename(filePath, originalFileExtension);
-  let counter = 1;
+export function generateUniqueOutputFileName(filePath: string): string {
+  const { input: inputDir, output: outputDir } = getDirectories();
+  const fileName = basename(filePath);
+  const folderPath = filePath.replace(inputDir, '').replace(fileName, '');
+  const outputFolderPath = (outputDir + folderPath).replace('//', '/');
+  checkAndCreateDirIfNotFound(outputFolderPath);
+  const outputFilePath = checkIfFileExistsAndGetUniqueFileName(resolve(outputFolderPath, fileName));
+  return outputFilePath
+}
 
-  let outputFileName = originalFileName;
-  while (allUsedFileNamesLowerCased.includes(outputFileName.toLowerCase())) {
-    outputFileName = `${originalFileNameWithoutExtension}_${counter}${originalFileExtension}`;
-    counter++;
+async function checkAndCreateDirIfNotFound(dirPath: string) {
+  if (existsSync(dirPath)) {
+    return;
   }
-  return outputFileName;
+  try {
+    mkdirSync(dirPath, { recursive: true });
+  } catch (error) {
+    console.error(`Error creating directory ${dirPath}: ${error}`);
+    throw error;
+  }
+}
+
+function checkIfFileExistsAndGetUniqueFileName(outputFilePath: string): string {
+  if (!existsSync(outputFilePath)) {
+    return outputFilePath;
+  }
+  const fileExtension = extname(outputFilePath);
+  const newFileName = outputFilePath.replace(fileExtension, `_1${fileExtension}`);
+  return checkIfFileExistsAndGetUniqueFileName(newFileName);
 }

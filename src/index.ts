@@ -1,13 +1,16 @@
-import { Command, flags } from '@oclif/command';
 import * as Parser from '@oclif/parser';
+
+import { Command, flags } from '@oclif/command';
 import { existsSync, promises as fspromises } from 'fs';
+
 import { CONFIG } from './config';
+import { Directories } from './models/directories'
 import { doesFileHaveExifDate } from './helpers/does-file-have-exif-date';
 import { findSupportedMediaFiles } from './helpers/find-supported-media-files';
 import { readPhotoTakenTimeFromGoogleJson } from './helpers/read-photo-taken-time-from-google-json';
+import { set as setDirectories } from './services/directory'
 import { updateExifMetadata } from './helpers/update-exif-metadata';
 import { updateFileModificationDate } from './helpers/update-file-modification-date';
-import { Directories } from './models/directories'
 
 const { readdir, mkdir, copyFile } = fspromises;
 
@@ -15,8 +18,8 @@ class GooglePhotosExif extends Command {
   static description = `Takes in a directory path for an extracted Google Photos Takeout. Extracts all photo/video files (based on the conigured list of file extensions) and places them into an output directory. All files will have their modified timestamp set to match the timestamp specified in Google's JSON metadata files (where present). In addition, for file types that support EXIF, the EXIF "DateTimeOriginal" field will be set to the timestamp from Google's JSON metadata, if the field is not already set in the EXIF metadata.`;
 
   static flags = {
-    version: flags.version({char: 'v'}),
-    help: flags.help({char: 'h'}),
+    version: flags.version({ char: 'v' }),
+    help: flags.help({ char: 'h' }),
     inputDir: flags.string({
       char: 'i',
       description: 'Directory containing the extracted contents of Google Photos Takeout zip file',
@@ -34,10 +37,10 @@ class GooglePhotosExif extends Command {
     }),
   }
 
-  static args: Parser.args.Input  = []
+  static args: Parser.args.Input = []
 
   async run() {
-    const { args, flags} = this.parse(GooglePhotosExif);
+    const { args, flags } = this.parse(GooglePhotosExif);
     const { inputDir, outputDir, errorDir } = flags;
 
     try {
@@ -45,7 +48,7 @@ class GooglePhotosExif extends Command {
       await this.prepareDirectories(directories);
       await this.processMediaFiles(directories);
     } catch (error) {
-      this.error(error);
+      this.error(error as unknown as string | Error);
       this.exit(1);
     }
 
@@ -76,6 +79,7 @@ class GooglePhotosExif extends Command {
 
     await this.checkDirIsEmptyAndCreateDirIfNotFound(directories.output, 'If the output directory already exists, it must be empty');
     await this.checkDirIsEmptyAndCreateDirIfNotFound(directories.error, 'If the error directory already exists, it must be empty');
+    setDirectories(directories)
   }
 
   private async checkDirIsEmptyAndCreateDirIfNotFound(directoryPath: string, messageIfNotEmpty: string): Promise<void> {
@@ -85,7 +89,7 @@ class GooglePhotosExif extends Command {
       const folderContentsExcludingDSStore = folderContents.filter(filename => filename !== '.DS_Store');
       const folderIsEmpty = folderContentsExcludingDSStore.length === 0;
       if (!folderIsEmpty) {
-        throw new Error(messageIfNotEmpty);
+        this.log(messageIfNotEmpty);
       }
     } else {
       this.log(`--- Creating directory: ${directoryPath} ---`);
@@ -99,6 +103,8 @@ class GooglePhotosExif extends Command {
     this.log(`--- Finding supported media files (${supportedMediaFileExtensions.join(', ')}) ---`)
     const mediaFiles = await findSupportedMediaFiles(directories.input, directories.output);
 
+    // Log the number of media files found
+    this.log(`--- Found ${mediaFiles.length} media files ---`);
     // Count how many files were found for each supported file extension
     const mediaFileCountsByExtension = new Map<string, number>();
     supportedMediaFileExtensions.forEach(supportedExtension => {
@@ -121,7 +127,12 @@ class GooglePhotosExif extends Command {
       await copyFile(mediaFile.mediaFilePath, mediaFile.outputFilePath);
 
       // Process the output file, setting the modified timestamp and/or EXIF metadata where necessary
-      const photoTimeTaken = await readPhotoTakenTimeFromGoogleJson(mediaFile);
+      let photoTimeTaken: any;
+      try {
+        photoTimeTaken = await readPhotoTakenTimeFromGoogleJson(mediaFile);
+      } catch (error) {
+        this.log(`Error reading photo taken time from Google JSON for file ${mediaFile.outputFileName}: ${error}`);
+      }
 
       if (photoTimeTaken) {
         if (mediaFile.supportsExif) {
