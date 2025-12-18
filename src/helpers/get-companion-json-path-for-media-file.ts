@@ -1,9 +1,14 @@
 import { existsSync } from "fs"
 import { basename, dirname, extname, resolve } from 'path'
 
+const SUPPLEMENTAL_METADATA_SUFFIX = '.supplemental-metadata';
+const SUPPLEMENTAL_METADATA_MAX_STEM_LENGTH = 46;
+
 export function getCompanionJsonPathForMediaFile(mediaFilePath: string): string|null {
+  console.log('trying metadata for:', mediaFilePath);
   const directoryPath = dirname(mediaFilePath);
   const mediaFileExtension = extname(mediaFilePath);
+  const mediaFileNameWithExtension = basename(mediaFilePath);
   let mediaFileNameWithoutExtension = basename(mediaFilePath, mediaFileExtension);
 
   // Sometimes (if the photo has been edited inside Google Photos) we get files with a `-edited` suffix
@@ -18,6 +23,12 @@ export function getCompanionJsonPathForMediaFile(mediaFilePath: string): string|
     `${mediaFileNameWithoutExtension}.json`,
     `${mediaFileNameWithoutExtension}${mediaFileExtension}.json`,
   ];
+
+  const supplementalStem =
+  (mediaFileNameWithExtension + SUPPLEMENTAL_METADATA_SUFFIX)
+    .slice(0, SUPPLEMENTAL_METADATA_MAX_STEM_LENGTH);
+
+  potentialJsonFileNames.push(`${supplementalStem}.json`);
 
   // Another edge case which seems to be quite inconsistent occurs when we have media files containing a number suffix for example "foo(1).jpg"
   // In this case, we don't get "foo(1).json" nor "foo(1).jpg.json". Instead, we strangely get "foo.jpg(1).json".
